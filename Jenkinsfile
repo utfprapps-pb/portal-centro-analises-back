@@ -13,13 +13,11 @@ pipeline {
         FRONT_BASE_URL="https://lab-ca.app.pb.utfpr.edu.br"
         BACK_BASE_URL="https://lab-ca-api.app.pb.utfpr.edu.br/api"
         FRONT_PORT=""
-        MINIO_CRED = credentials('ca-minio-id')
-        MINIO_ACCESS_KEY = "${MINIO_CRED_USR}"
-        MINIO_SECRET_KEY = "${MINIO_CRED_PSW}"
-        MINIO_ENDPOINT = "https://minio.app.pb.utfpr.edu.br"
-        MINIO_PORT=443
-        MINIO_SECURE=true
-        MINIO_BUCKET_NAME="lab-ca"
+        RUSTFS_CRED = credentials('lab-ca-rustfs-id')
+        RUSTFS_ACCESS_KEY = "${RUSTFS_CRED_USR}"
+        RUSTFS_SECRET_KEY = "${RUSTFS_CRED_PSW}"
+        RUSTFS_URL = "http://rustfs:9000"
+        RUSTFS_BUCKET = "lab-ca"
     }
     stages {
         stage('Docker Compose UP') {
