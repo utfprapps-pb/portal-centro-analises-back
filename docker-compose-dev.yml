@@ -26,12 +26,10 @@ services:
       - DATABASE_USERNAME=${DATABASE_USERNAME}
       - DATABASE_PASSWORD=${DATABASE_PASSWORD}
       - SPRING_FLYWAY_ENABLED=${SPRING_FLYWAY_ENABLED}
-      - MINIO_ENDPOINT=${MINIO_ENDPOINT}
-      - MINIO_PORT=${MINIO_PORT}
-      - MINIO_ACCESS_KEY=${MINIO_ACCESS_KEY}
-      - MINIO_SECRET_KEY=${MINIO_SECRET_KEY}
-      - MINIO_SECURE=${MINIO_SECURE}
-      - MINIO_BUCKET_NAME=${MINIO_BUCKET_NAME}
+      - RUSTFS_URL=${RUSTFS_URL}
+      - RUSTFS_BUCKET=${RUSTFS_BUCKET}
+      - RUSTFS_ACCESS_KEY=${RUSTFS_ACCESS_KEY}
+      - RUSTFS_SECRET_KEY=${RUSTFS_SECRET_KEY}
       - BACK_BASE_URL=${BACK_BASE_URL}
       - FRONT_BASE_URL=${FRONT_BASE_URL}
       - FRONT_PORT=${FRONT_PORT}
@@ -79,21 +77,46 @@ services:
     depends_on:
       - postgresql
 
-  minio:
-    image: cgr.dev/chainguard/minio:latest    # <-- Switched to Chainguard's public mirror
-    container_name: minio
+  # Storage S3 local (RustFS). Console em http://127.0.0.1:9001 (so na maquina local).
+  rustfs:
+    image: rustfs/rustfs:1.0.6
+    container_name: rustfs
     environment:
-      MINIO_ROOT_USER: ${MINIO_ACCESS_KEY}
-      MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY}
-    command: server /data --console-address ":9001"
+      RUSTFS_ACCESS_KEY: ${RUSTFS_ACCESS_KEY}
+      RUSTFS_SECRET_KEY: ${RUSTFS_SECRET_KEY}
+      RUSTFS_CONSOLE_ENABLE: "true"
     volumes:
-      - minio_data:/data
+      - rustfs_data:/data
     networks:
       - web
     ports:
-      - "9000:9000"
-      - "9001:9001"
+      - "127.0.0.1:9000:9000"
+      - "127.0.0.1:9001:9001"
     restart: always
+
+  # Cria o bucket da aplicacao uma vez; em producao ele e criado no console do RustFS.
+  rustfs-init:
+    image: amazon/aws-cli:latest
+    container_name: rustfs-init
+    depends_on:
+      - rustfs
+    environment:
+      AWS_ACCESS_KEY_ID: ${RUSTFS_ACCESS_KEY}
+      AWS_SECRET_ACCESS_KEY: ${RUSTFS_SECRET_KEY}
+      AWS_DEFAULT_REGION: us-east-1
+      RUSTFS_BUCKET: ${RUSTFS_BUCKET}
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        for i in $$(seq 1 30); do
+          aws --endpoint-url http://rustfs:9000 s3api head-bucket --bucket "$$RUSTFS_BUCKET" 2>/dev/null && exit 0
+          aws --endpoint-url http://rustfs:9000 s3 mb "s3://$$RUSTFS_BUCKET" && exit 0
+          sleep 2
+        done
+        exit 1
+    networks:
+      - web
+    restart: "no"
 
   mailhog:
     image: mailhog/mailhog:latest
@@ -107,4 +130,4 @@ services:
 
 volumes:
   postgres_data:
-  minio_data:
+  rustfs_data:

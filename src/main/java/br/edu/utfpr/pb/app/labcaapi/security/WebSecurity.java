@@ -54,6 +54,8 @@ public class WebSecurity {
 //
                 .requestMatchers(HttpMethod.GET, "/email-confirm/**").permitAll()
                 .requestMatchers("/open/**").permitAll()
+                // Anexos (RustFS): só com usuário autenticado.
+                .requestMatchers("/files/**").authenticated()
 //
 //                .requestMatchers(antMatcher("/usuarios/**")).authenticated()
 //
